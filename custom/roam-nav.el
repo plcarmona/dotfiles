@@ -1,15 +1,7 @@
-;;; roam-nav.el --- org-roam heading pickers -*- lexical-binding: t; -*-
+;;; roam-nav.el --- org-roam utilities -*- lexical-binding: t; -*-
 
-;; Jump to ANY heading across the org-roam knowledge base:
-;;
-;;   C-c n h  my/roam-select-heading          pick ANY heading across all notes
-;;   C-c n H  my/roam-select-heading-by-tag   pick a tag, then a heading
-;;
-;; Tags work on BOTH notes (file-level, from org-roam.db) and HEADERS
-;; (parsed from the headline line `* Heading :tag:'). Tag inheritance is ON,
-;; so a tag on a note also matches every heading under it (org's default rule).
-;;
-;; This file also owns the shared `my-roam' customization group.
+;; This file owns the shared `my-roam' customization group and provides
+;; helper functions for org-roam operations.
 
 ;;; Code:
 
@@ -110,36 +102,6 @@
         (recenter 0)))))
 
 
-;;; --- Heading candidates -----------------------------------------------------
-
-(defun my/roam--heading-candidates (&optional match-set titles)
-  "Build consult candidates from headings.
-MATCH-SET, if a hash table, holds \"file\\0line\" keys to include
-(only those headings are returned).  TITLES is a hash file->title
-(computed once, reused)."
-  (let* ((titles (or titles (my/roam--file-titles)))
-         cands)
-    (dolist (file (my/roam--real-org-files))
-      (let ((title (gethash file titles (file-name-base file))))
-        (dolist (h (my/roam--parse-headings file))
-          (let* ((level (nth 0 h))
-                 (text  (nth 1 h))
-                 (line  (nth 2 h))
-                 (tags  (nth 3 h))
-                 (key   (format "%s\0%d" file line))
-                 (indent (make-string (max 0 (1- level)) ?\s))
-                 (tagstr (if tags
-                             (propertize
-                              (concat "  :" (mapconcat #'identity tags ":") ":")
-                              'face 'shadow)
-                           ""))
-                 (cand (concat indent title "  ❯  " text tagstr)))
-            (when (or (null match-set) (gethash key match-set))
-              (put-text-property 0 (length cand) 'my-jump (cons file line) cand)
-              (push cand cands))))))
-    (nreverse cands)))
-
-
 ;;; --- Tag index (note tags + header tags, with inheritance) ------------------
 
 (defun my/roam--tag-index ()
@@ -179,68 +141,5 @@ TAG->MATCHES: hash tag -> list of (file . line) headings matching that tag
             tag->matches))))
 
 
-;;; --- Public commands --------------------------------------------------------
-
-;;;###autoload
-(defun my/roam-select-heading ()
-  "Select any heading across all org-roam notes and jump to it."
-  (interactive)
-  (message "Collecting headings...")
-  (let ((cands (my/roam--heading-candidates)))
-    (if (null cands)
-        (message "No headings found in org-roam notes.")
-      (message nil)
-      (my/roam--goto-heading
-       (consult--read cands
-         :prompt "Heading: "
-         :sort nil
-         :require-match t
-         :category 'my-roam-heading
-         :lookup (apply-partially #'consult--lookup-prop 'my-jump))))))
-
-;;;###autoload
-(defun my/roam-select-heading-by-tag ()
-  "Pick a tag, then pick a heading among notes/headers carrying that tag.
-Tags on notes are inherited by their headers; tags on headers match directly."
-  (interactive)
-  (message "Indexing tags...")
-  (pcase-let ((`(,counts . ,tag->matches) (my/roam--tag-index)))
-    (if (null counts)
-        (message "No tags found (add :tag: to notes or headers).")
-      (message nil)
-      (let* ((tag-cands (mapcar (lambda (c) (format "%-24s %d" (car c) (cdr c))) counts))
-             (chosen (consult--read tag-cands
-                       :prompt "Tag: "
-                       :sort nil
-                       :require-match t)))
-        (when chosen
-          (let* ((tag (car (split-string (string-trim chosen) "[ \t]" t)))
-                 (matches (gethash tag tag->matches))
-                 ;; restrict the heading list to matching (file . line) pairs
-                  (match-set (let ((h (make-hash-table :test 'equal)))
-                               (dolist (m matches)
-                                 (puthash (format "%s\0%d" (car m) (cdr m)) t h))
-                               h))
-                 (cands (my/roam--heading-candidates match-set)))
-            (if (null cands)
-                (message "No headings under tag %s" tag)
-              (my/roam--goto-heading
-                  (consult--read cands
-                   :prompt (format "Heading [%s]: " tag)
-                   :sort nil
-                   :require-match t
-                   :category 'my-roam-heading
-                   :lookup (apply-partially #'consult--lookup-prop 'my-jump))))))))))
-
-
-;;; --- Key bindings -----------------------------------------------------------
-
-(with-eval-after-load 'org-roam
-  (define-key org-roam-mode-map (kbd "C-c n h") #'my/roam-select-heading)
-  (define-key org-roam-mode-map (kbd "C-c n H") #'my/roam-select-heading-by-tag))
-
-(global-set-key (kbd "C-c n h") #'my/roam-select-heading)
-(global-set-key (kbd "C-c n H") #'my/roam-select-heading-by-tag)
-
 (provide 'roam-nav)
 ;;; roam-nav.el ends here

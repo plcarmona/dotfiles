@@ -1,30 +1,47 @@
+* Yasnippets
+#+begin_src elisp
+  (use-package yasnippet)
+  (yas-global-mode 1)
+  (setq yas-snippet-dirs '("~/roam/snippets"))
+  (define-prefix-command 'yas-minor-mode-map)
+  (global-set-key (kbd "<f12> s") 'yas-minor-mode-map)
+  (define-key yas-minor-mode-map (kbd "i") 'yas-insert-snippet)
+  (define-key yas-minor-mode-map (kbd "n") 'yas-new-snippet)
+#+end_src
 
 * my/org transclusion live sync start
 #+begin_src elisp
   (use-package org-transclusion)
-  (define-key global-map (kbd "<f12> a") #'org-transclusion-add)
-  (define-key global-map (kbd "<f12> m") #'org-transclusion-transient-menu)
-  (define-key global-map (kbd "<f12> i") #'org-transclusion-mode)
-  (define-key global-map (kbd "<f12> r") #'org-transclusion-remove)
+  (define-prefix-command 'org-transclusion-map)
+  (global-set-key (kbd "<f12> t") 'org-transclusion-map)
+  (define-key org-transclusion-map (kbd "a") #'org-transclusion-add)
+  (define-key org-transclusion-map (kbd "m") #'org-transclusion-transient-menu)
+  (define-key org-transclusion-map (kbd "i") #'org-transclusion-mode)
+  (define-key org-transclusion-map (kbd "r") #'org-transclusion-remove)
+
+  ;; (define-key global-map (kbd "<f12> a") #'org-transclusion-add)
+  ;; (define-key global-map (kbd "<f12> m") #'org-transclusion-transient-menu)
+  ;; (define-key global-map (kbd "<f12> i") #'org-transclusion-mode)
+  ;; (define-key global-map (kbd "<f12> r") #'org-transclusion-remove)
 
   (defun org-transclusion-live-sync-start ()
     "Start live-sync edit on the transclusion at point.
-  While live-sync is on, before- and after-save-hooks to remove/add
-  transclusions are also temporarily disabled. This prevents
-  auto-save from getting in the way of live-sync.
-  For transclusions of Org elements or a buffer, live-sync works
-  only on the following elements: center-block, drawer,
-  dynamic-block, latex-environment, paragraph, plain-list,
-  quote-block, special-block table, and verse-block.
-  It is known that live-sync does not work for the other Org
-  elements: comment-block, export-block, example-block,
-  fixed-width, keyword, src-block, and property-drawer.
-  `org-transclusion-live-sync-map' inherits `org-mode-map' and adds
-  a couple of org-transclusion specific keybindings; namely:
-  - `org-transclusion-live-sync-paste'
-  - `org-transclusion-live-sync-exit'
-  \\{org-transclusion-live-sync-map}
-  TODO: Support asynchronous transclusions."
+    While live-sync is on, before- and after-save-hooks to remove/add
+    transclusions are also temporarily disabled. This prevents
+    auto-save from getting in the way of live-sync.
+    For transclusions of Org elements or a buffer, live-sync works
+    only on the following elements: center-block, drawer,
+    dynamic-block, latex-environment, paragraph, plain-list,
+    quote-block, special-block table, and verse-block.
+    It is known that live-sync does not work for the other Org
+    elements: comment-block, export-block, example-block,
+    fixed-width, keyword, src-block, and property-drawer.
+    `org-transclusion-live-sync-map' inherits `org-mode-map' and adds
+    a couple of org-transclusion specific keybindings; namely:
+    - `org-transclusion-live-sync-paste'
+    - `org-transclusion-live-sync-exit'
+    \\{org-transclusion-live-sync-map}
+    TODO: Support asynchronous transclusions."
     (interactive)
     (if (not (org-transclusion-within-transclusion-p))
         (progn (message (format "Nothing done. Not a translusion at %d" (point)))
@@ -69,12 +86,47 @@
                          (buffer-substring-no-properties
                           (overlay-start src-ov) (overlay-end src-ov)))))
       (string= (replace-regexp-in-string "[ \t\n\r]+" "" (string-trim tc-content))
-               (replace-regexp-in-string "[ \t\n\r]+" "" (string-trim src-content)))))
-  	     
+  	     (replace-regexp-in-string "[ \t\n\r]+" "" (string-trim src-content)))))
+
+  (defun consult-transclude ()
+    "Insert a #+transclude: link to an Org-roam node selected with consult.
+  Optionally activate the transclusion immediately."
+    (interactive)
+    (let* ((candidates
+  	  (mapcar (lambda (node)
+  		    (cons (org-roam-node-title node) node))
+  		  (org-roam-node-list)))
+  	 (selection
+  	  (consult--read candidates
+  			 :prompt "Select a node to transclude: "
+  			 :sort t
+  			 :require-match t
+  			 :category 'org-roam-node
+  			 :lookup #'consult--lookup-cdr))
+  	 (node selection))          ; consult--lookup-cdr already returned the node
+      (if (not node)
+  	(message "No node selected.")
+        (let ((link (format "[[id:%s][%s]]"
+  			  (org-roam-node-id node)
+  			  (org-roam-node-title node))))
+  	;; Insert the keyword on its own line
+  	(unless (bolp) (insert "\n"))
+  	(insert (format "#+transclude: %s\n" link))
+  	(forward-line -1)           ; point on the keyword line
+  	;; Activate the transclusion
+  	(org-transclusion-add)))))
+
+
+
+
+
+
+
+
 #+end_src
 
 #+RESULTS:
-: org-transclusion-live-sync-same-content-p
+: consult-transclude
 
 
 * toggle window

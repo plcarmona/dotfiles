@@ -1,3 +1,95 @@
+(use-package org-transclusion)
+(define-key global-map (kbd "<f12> a") #'org-transclusion-add)
+(define-key global-map (kbd "<f12> m") #'org-transclusion-transient-menu)
+(define-key global-map (kbd "<f12> i") #'org-transclusion-mode)
+(define-key global-map (kbd "<f12> r") #'org-transclusion-remove)
+
+(defun org-transclusion-live-sync-start ()
+  "Start live-sync edit on the transclusion at point.
+While live-sync is on, before- and after-save-hooks to remove/add
+transclusions are also temporarily disabled. This prevents
+auto-save from getting in the way of live-sync.
+For transclusions of Org elements or a buffer, live-sync works
+only on the following elements: center-block, drawer,
+dynamic-block, latex-environment, paragraph, plain-list,
+quote-block, special-block table, and verse-block.
+It is known that live-sync does not work for the other Org
+elements: comment-block, export-block, example-block,
+fixed-width, keyword, src-block, and property-drawer.
+`org-transclusion-live-sync-map' inherits `org-mode-map' and adds
+a couple of org-transclusion specific keybindings; namely:
+- `org-transclusion-live-sync-paste'
+- `org-transclusion-live-sync-exit'
+\\{org-transclusion-live-sync-map}
+TODO: Support asynchronous transclusions."
+  (interactive)
+  (if (not (org-transclusion-within-transclusion-p))
+      (progn (message (format "Nothing done. Not a translusion at %d" (point)))
+             nil)
+    ;; Delete the other live-sync and refresh its transclusion
+    (when-let* ((deleted-live-sync-ovs (text-clone-delete-overlays))
+                (deleted-tc-ov (cadr deleted-live-sync-ovs)))
+      (org-transclusion-live-sync-refresh-after-exit deleted-tc-ov))
+    (org-transclusion-refresh)
+    (let* ((remember-pos (point))
+           (ovs (org-transclusion-live-sync-buffers))
+           (src-ov (car ovs))
+           (tc-ov (cdr ovs))
+           (tc-beg (overlay-start tc-ov))
+           (tc-end (overlay-end tc-ov)))
+      ;; === IMPROVED LENGTH CHECK ===
+      (if (not (org-transclusion-live-sync-same-content-p tc-ov src-ov))
+          (progn
+            (user-error
+             (concat
+              "No live-sync can be started. "
+              "Contents of transclusion and source are not identical"
+              (format " - tc: [%s] src: [%s]"
+                      (- tc-end tc-beg)
+                      (- (overlay-end src-ov) (overlay-start src-ov)))))
+            nil)
+        (org-transclusion-live-sync-modify-overlays
+         (text-clone-set-overlays src-ov tc-ov))
+        (org-transclusion-live-sync-display-buffer (overlay-buffer src-ov))
+        (goto-char remember-pos)
+        (remove-hook 'before-save-hook #'org-transclusion-before-save-buffer t)
+        (remove-hook 'after-save-hook #'org-transclusion-after-save-buffer t)
+        (with-silent-modifications
+          (remove-text-properties (1- tc-beg) tc-end '(read-only)))
+        t))))
+
+(defun org-transclusion-live-sync-same-content-p (tc-ov src-ov)
+  "Compare ignoring all whitespace differences."
+  (let ((tc-content (buffer-substring-no-properties
+                     (overlay-start tc-ov) (overlay-end tc-ov)))
+        (src-content (with-current-buffer (overlay-buffer src-ov)
+                       (buffer-substring-no-properties
+                        (overlay-start src-ov) (overlay-end src-ov)))))
+    (string= (replace-regexp-in-string "[ \t\n\r]+" "" (string-trim tc-content))
+             (replace-regexp-in-string "[ \t\n\r]+" "" (string-trim src-content)))))
+	     
+
+(defun toggle-window-split ()
+  (interactive)
+  (if (= (count-windows) 2)
+      (let* ((this-win-buffer (window-buffer))
+             (next-win-buffer (window-buffer (next-window)))
+             (this-win-edges (window-edges (selected-window)))
+             (next-win-edges (window-edges (next-window)))
+             (this-win-top (nth 1 this-win-edges))
+             (next-win-top (nth 1 next-win-edges))
+             (horizontal (= this-win-top next-win-top)))
+        (delete-other-windows)
+        (let ((first-win (selected-window)))
+          (if horizontal
+              (split-window-below)
+            (split-window-right))
+          (set-window-buffer (next-window) next-win-buffer)))
+    (message "Works only with exactly two windows.")))
+
+;; Bind it to a convenient shortcut, like C-c t
+(global-set-key (kbd "C-c t") 'toggle-window-split)
+
 (setq org-roam-completion-everywhere t)
 (global-set-key (kbd "C-c n c x") 'completion-at-point)
 
