@@ -168,28 +168,28 @@ Copilot, Magit, All-the-icons, Doom themes, Treemacs, Superstar mode, Markdown m
 | #[nil ((setq-local treesit-font-lock-settings nil)) nil] | #[nil ((setq-local treesit-font-lock-settings nil) (require 'lsp-pyright) (set (make-local-variable 'lsp-pyright-disable-diagnostics) t) (set (make-local-variable 'lsp-pyright-disable-organize-imports) t)) nil] | #[nil ((local-set-key (kbd C-<return>) 'lsp-go-to-definition) (local-set-key (kbd C-S-<return>) 'lsp-find-references)) nil] | #[nil ((setq indent-tabs-mode nil) (setq python-indent-offset 4)) nil] |
 * General Settings
 #+begin_src elisp
-     (defun my/complete-from-list (items &optional prompt initial)
-       (interactive)
-       (let ((prompt (or prompt "Select item: ")))
-         (minibuffer-with-setup-hook
-             (lambda ()
-               (add-hook 'minibuffer-exit-hook
-                         (lambda () (kill-buffer "*Preview*"))
-                         nil t))
-           (completing-read
-            prompt
-            items
-            nil
-            t
-            initial
-            'my/complete-from-list-history
-            nil
-            (lambda (cand)
-              (with-current-buffer (get-buffer-create "*Preview*")
-                (erase-buffer)
-                (if (file-exists-p cand)
-                    (insert-file-contents cand nil 0 1000)
-                  (insert (format "Preview: %s" cand)))))))))
+  (defun my/complete-from-list (items &optional prompt initial)
+    (interactive)
+    (let ((prompt (or prompt "Select item: ")))
+      (minibuffer-with-setup-hook
+          (lambda ()
+            (add-hook 'minibuffer-exit-hook
+                      (lambda () (kill-buffer "*Preview*"))
+                      nil t))
+        (completing-read
+         prompt
+         items
+         nil
+         t
+         initial
+         'my/complete-from-list-history
+         nil
+         (lambda (cand)
+           (with-current-buffer (get-buffer-create "*Preview*")
+             (erase-buffer)
+             (if (file-exists-p cand)
+                 (insert-file-contents cand nil 0 1000)
+               (insert (format "Preview: %s" cand)))))))))
 
   ;; Define variables here
   ;; -------------------------------------------------- ;;
@@ -206,15 +206,33 @@ Copilot, Magit, All-the-icons, Doom themes, Treemacs, Superstar mode, Markdown m
   (if (member font-variable (font-family-list))
       (set-face-attribute 'default nil :height 120 :weight 'normal :family font-variable)
     (set-face-attribute 'default nil :height 120 :weight 'normal :family "MonospaceNeonNF-Regular"))
+  (defun my/setup-font (frame)
+    (when (display-graphic-p frame)
+      (with-selected-frame frame
+        (set-face-attribute
+         'default frame
+         :family (if (member "PT Mono" (font-family-list))
+                     "PT Mono"
+                   "MonaspaceNeonNF-Regular")
+         :height 120
+         :weight 'normal))))
+
+  ;; For daemon mode
+  (add-hook 'after-make-frame-functions #'my/setup-font)
+
+  ;; For normal startup
+  (my/setup-font (selected-frame))
 
 
-    
-     ;; hide tool-bar and menu-bar
-     (tool-bar-mode -1)
-     (menu-bar-mode -1)
+
+  ;; hide tool-bar and menu-bar
+  (tool-bar-mode -1)
+  (menu-bar-mode -1)
 
   ;; Set def directory
   (setq default-directory "~/")
+  (org-roam-dailies-goto-today)
+
 
   ;; Enable shift selection in org-mode
   (setq org-support-shift-select t)
@@ -230,10 +248,10 @@ Copilot, Magit, All-the-icons, Doom themes, Treemacs, Superstar mode, Markdown m
   (setq org-babel-python-command "uv run python")
 
   ;; Enable src block execution whithout confirmation
-   (setq org-confirm-babel-evaluate nil)
+  (setq org-confirm-babel-evaluate nil)
 
-   ;; Disable sound
-   (setq ring-bell-function 'ignore)
+  ;; Disable sound
+  (setq ring-bell-function 'ignore)
 
 #+end_src
 
@@ -290,7 +308,6 @@ Reveal.initialize({
         theme: 'dark'
       });
 #+end_example
-
 
 * Eat
 #+begin_src elisp

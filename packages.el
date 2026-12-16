@@ -198,11 +198,7 @@
  'org-babel-load-languages
  '((python . t)
    (shell . t)
-   (emacs-lisp . t)
-   (plantuml . t)
-   ))
-
-(setq org-plantuml-jar-path "/usr/share/java/plantuml/plantuml.jar")
+   (emacs-lisp . t)))
 
 ;; Set python interpreter for org-babel
 (setq org-babel-python-command "uv run python")

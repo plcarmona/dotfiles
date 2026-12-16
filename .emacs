@@ -1,3 +1,9 @@
+(defun reload-emacs ()
+  "Reload Emacs configuration."
+  (interactive)
+  (load-file "~/.emacs.d/dotfiles/.emacs"))
+(global-set-key (kbd "<f12> r r") 'reload-emacs)
+
 ;; Straight.el bootstrap
 (defvar bootstrap-version)
 (let ((bootstrap-file
@@ -27,6 +33,10 @@
 (setq auto-save-file-name-transforms `((".*" "~/.emacs.d/auto-save/" t)))
 ;; -------------------------------------------------
 ;; -------------------------------------------------
+(use-package exec-path-from-shell
+  :config
+  (exec-path-from-shell-initialize))
+
 (org-babel-load-file
  (expand-file-name "dotfiles/packages.org"
 		   user-emacs-directory))

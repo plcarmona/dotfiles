@@ -1,13 +1,70 @@
-* Yasnippets
-#+begin_src elisp
-  (use-package yasnippet)
-  (yas-global-mode 1)
-  (setq yas-snippet-dirs '("~/roam/snippets"))
-  (define-prefix-command 'yas-minor-mode-map)
-  (global-set-key (kbd "<f12> s") 'yas-minor-mode-map)
-  (define-key yas-minor-mode-map (kbd "i") 'yas-insert-snippet)
-  (define-key yas-minor-mode-map (kbd "n") 'yas-new-snippet)
-#+end_src
+* Nov el
+#+BEGIN_SRC emacs-lisp
+  (use-package nov
+      :mode ("\\.epub\\'" . nov-mode))
+  (add-to-list 'auto-mode-alist '("\\.epub\\'" . nov-mode))
+  (setq nov-text-width 180)
+
+  (setq nov-text-width t)
+  (setq visual-fill-column-center-text t)
+  (add-hook 'nov-mode-hook 'visual-line-mode)
+  (add-hook 'nov-mode-hook 'visual-fill-column-mode)
+#+END_SRC
+
+#+RESULTS:
+| visual-fill-column-mode | visual-line-mode |
+
+* Prisma
+
+#+BEGIN_SRC emacs-lisp
+  (use-package prisma
+    :straight (:host github :repo "agzam/prisma.el"))
+  ;;(global-set-key (kbd "<f12> <f12>") 'prisma-convert)
+
+
+#+END_SRC
+
+#+RESULTS:
+: prisma-convert
+
+* Pymacs
+#+BEGIN_SRC emacs-lisp
+  (add-to-list 'load-path "~/Pymacs")
+  (require 'pymacs)
+  (setq pymacs-python-command "pymacs")
+  (pymacs-start)
+#+END_SRC
+
+#+RESULTS:
+: #<process pymacs>
+
+** Flow Module
+#+RESULTS:
+: flow-find-flow
+#+BEGIN_SRC emacs-lisp  
+  (pymacs-load "pymacs_modules.flow" "flow-" t)
+  (load-file "~/pymacsModules/flow.el")
+  (require 'flow)
+
+  (define-prefix-command 'flow-map)
+  (global-set-key (kbd "<f12> f") 'flow-map)  
+  (define-key flow-map (kbd "r") #'flow-run-flow)
+  (define-key flow-map (kbd "a") #'flow-insert-agent)
+  (define-key flow-map (kbd "e") #'flow-run-expression)
+  (define-key flow-map (kbd "s") #'flow-insert-schema)
+  (define-key flow-map (kbd "f") #'flow-find-flow)
+#+END_SRC
+
+#+RESULTS:
+: flow-find-flow
+
+* Eat KB
+#+BEGIN_SRC emacs-lisp
+  (global-set-key (kbd "<f12> e") 'eat)
+#+END_SRC
+
+#+RESULTS:
+: eat
 
 * my/org transclusion live sync start
 #+begin_src elisp
@@ -128,6 +185,19 @@
 #+RESULTS:
 : consult-transclude
 
+* Yasnippets
+#+begin_src elisp
+  (use-package yasnippet)
+  (setq yas-snippet-dirs '("~/roam/snippets"))
+  (define-prefix-command 'yas-minor-mode-map)
+  (global-set-key (kbd "<f12> s") 'yas-minor-mode-map)
+  (define-key yas-minor-mode-map (kbd "i") 'yas-insert-snippet)
+  (define-key yas-minor-mode-map (kbd "n") 'yas-new-snippet)
+  (yas-global-mode 1)
+#+end_src
+
+#+RESULTS:
+: yas-new-snippet
 
 * toggle window
 
@@ -154,17 +224,6 @@
 (global-set-key (kbd "C-c t") 'toggle-window-split)
 #+end_src
 
-
-* roam completion at point
-#+begin_src elisp
-  (setq org-roam-completion-everywhere t)
-  (global-set-key (kbd "C-c n c x") 'completion-at-point)
-  
-#+end_src
-
-#+RESULTS:
-: completion-at-point
-
 * Repeat src block
 #+begin_src elisp
   (defun org-duplicate-last-src-header ()
@@ -181,20 +240,56 @@
             (insert "\n" (string-trim header-line) "\n\n#+end_src\n")))))
       (unless header-line
         (user-error "No #+begin_src header found above point")))
+  (global-set-key (kbd "<f12> o r") 'org-duplicate-last-src-header)
 #+end_src
+
 
 #+RESULTS:
 : org-duplicate-last-src-header
-* Launch Terminal
+* Launch Opencode in Terminal
 #+begin_src elisp
-(global-set-key (kbd "C-s-<return>") '(lambda ()
-				      (interactive)
-				      (start-process "alacritty" nil "alacritty" "--working-directory" (expand-file-name default-directory))))
+  ;;(global-set-key (kbd "<f12> <return>") 'eat)
+  ;;launch alacritty in current directory instead of eat
+  ;;(global-set-key (kbd "<f12> <f12>") (lambda () (interactive) (start-process "alacritty" nil "alacritty" "--working-directory" (expand-file-name default-directory))))
+  (defun pit/opencode-here ()
+  "Abrir alacritty en el directorio del buffer actual."
+  (interactive)
+  (let* ((file (buffer-file-name))
+         (dir (cond
+               ;; Buffer visita un archivo local → directorio del archivo
+               ((and file (not (file-remote-p file)))
+                (file-name-directory file))
+               ;; Dired u otros buffers con default-directory local → expandir ~/ 
+               ((not (file-remote-p default-directory))
+                (expand-file-name default-directory))
+               ;; Archivo remoto (TRAMP) → no existe localmente, abrir en casa
+               (t (expand-file-name "~/")))))
+    (start-process "alacritty" nil "alacritty" "--working-directory" dir "-e" "opencode" "-c")))
+
+  (defun pit/alacritty-here ()
+  "Abrir alacritty en el directorio del buffer actual."
+  (interactive)
+  (let* ((file (buffer-file-name))
+         (dir (cond
+               ;; Buffer visita un archivo local → directorio del archivo
+               ((and file (not (file-remote-p file)))
+                (file-name-directory file))
+               ;; Dired u otros buffers con default-directory local → expandir ~/ 
+               ((not (file-remote-p default-directory))
+                (expand-file-name default-directory))
+               ;; Archivo remoto (TRAMP) → no existe localmente, abrir en casa
+               (t (expand-file-name "~/")))))
+    (start-process "alacritty" nil "alacritty" "--working-directory" dir)))
+
+  (global-set-key (kbd "<f12> <f12>") 'pit/opencode-here)
+  (global-set-key (kbd "<f12> <f11>") 'pit/alacritty-here)
+
 
 #+end_src
 
 #+RESULTS:
-| lambda | nil | (interactive) | (start-process alacritty nil alacritty --working-directory (expand-file-name default-directory)) |
+: pit/alacritty-here
+
 * Set color of links org
 #+begin_src elisp
   (setq org-link-color "#ff0000") ; Set the color of links to red
@@ -270,5 +365,86 @@
 		    (find-file "~/.emacs.d/dotfiles/custom.org")))
 
 #+end_src
+* Colores de headers por tag  
+Headline completo (sin la keyword TODO, que conserva su color) toma el color del primer tag coloreado que tenga. Añadir una línea al alist colorea un tag nuevo en todos los buffers org.
+#+begin_src elisp
+    (require 'cl-lib)
 
+    ;; Alist (tag . color) — editar aquí para más tags/colores
+    (defvar pit/tag-headline-colors
+      '(("explorar" . "#56b6c2")   ; cyan    (doom-cyan)
+        ("foco"    . "#ff6c6b")    ; rojo    (doom-red)
+        ("espera"  . "#da8548"))   ; naranja (doom-orange)
 
+      "Alist (tag . color): headlines con ese tag se colorean completos.")
+
+    (defvar pit/--matched-tag nil
+      "Tag encontrado por pit/tag-headline-matcher (uso interno).")
+
+    (defun pit/tag-headline-face (tag)
+      "Devuelve la face del color de TAG, creándola si no existe."
+      (let ((sym (intern (concat "pit/tag-headline-" tag "-face"))))
+        (unless (facep sym)
+          (make-empty-face sym)
+          (set-face-attribute sym nil
+                              :foreground (cdr (assoc tag pit/tag-headline-colors))))
+        sym))
+
+    (defun pit/tag-face-at-match ()
+      "Face para el tag que dejó el matcher en pit/--matched-tag."
+      (pit/tag-headline-face pit/--matched-tag))
+
+    (defun pit/tag-headline-matcher (limit)
+      "Matcher de font-lock: siguiente headline con tag coloreado.
+  Group 0 cubre del título (tras TODO/prioridad) al final de la línea."
+      (let ((done nil))
+        (while (and (not done) (re-search-forward org-heading-regexp limit t))
+          (let* ((tags (save-match-data (org-get-tags nil t)))
+                 (e0 (match-end 0))
+                 (b2 (match-beginning 2))
+                 (tag (and tags (cl-find-if
+                                 (lambda (tg) (assoc tg pit/tag-headline-colors))
+                                 tags))))
+            (when tag
+              (let ((start (save-excursion
+                             (save-match-data
+                               (goto-char (or b2 e0))
+                               (when (looking-at org-todo-regexp)
+                                 (goto-char (match-end 0)))
+                               (skip-chars-forward " \t")
+                               (when (looking-at "\\[#[A-Za-z0-9]\\]")
+                                 (goto-char (match-end 0)))
+                               (skip-chars-forward " \t")
+                               (point)))))
+                (setq pit/--matched-tag tag)
+                (set-match-data (list start e0))
+                (setq done t)))))
+        done))
+
+    ;; Prepend: el color pisa org-level-N sin perder peso/tamaño del nivel;
+    ;; keyword TODO/DONE y prioridad conservan su face propia.
+    (defun pit/tag-headline-fontify ()
+      "Registra las keywords de coloreo en el buffer org actual."
+      (font-lock-add-keywords
+       nil
+       '((pit/tag-headline-matcher (0 (pit/tag-face-at-match) prepend)))
+       'append))
+
+    (add-hook 'org-mode-hook #'pit/tag-headline-fontify)
+#+end_src
+
+#+RESULTS:
+| ob-ai-setup | pit/tag-headline-fontify | org-transclusion-font-lock-set | #[nil ((org-superstar-mode 1)) nil] | #[0 \301\211\207 [imenu-create-index-function org-imenu-get-tree] 2] | #[nil ((setq buffer-file-coding-system 'utf-8-dos)) nil] | #[0 \300\301\302\303\304$\207 [add-hook change-major-mode-hook org-fold-show-all append local] 5] | #[0 \300\301\302\303\304$\207 [add-hook change-major-mode-hook org-babel-show-result-all append local] 5] | org-babel-result-hide-spec | org-babel-hide-all-hashes |
+* ESC
+#+begin_src elisp
+(defun pit/esc ()
+  "ESC = ESC ESC ESC + C-g: cancelar todo."
+  (interactive)
+  (ignore-errors (keyboard-escape-quit))  ; región off, recursive/minibuffer abort, ventanas (no te importa)
+  (keyboard-quit))                        ; el C-g: quit pendiente + prefix arg
+
+(global-set-key (kbd "<escape>") #'pit/esc)
+#+end_src
+
+#+RESULTS:
+: pit/esc
